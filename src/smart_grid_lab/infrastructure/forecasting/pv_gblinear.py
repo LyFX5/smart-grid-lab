@@ -1,10 +1,9 @@
 from pandas import (
     Series,
-    Timestamp,
     Timedelta,
 )
 
-from smart_grid_lab.core.forecasting import PVForecastModel
+from smart_grid_lab.core.forecasting import PVForecastModel, ForecastRequest
 from .openstef_adapter import OpenSTEFAdapter
 
 
@@ -21,12 +20,12 @@ class OpenSTEFGBLinearPVForecastAdapter(PVForecastModel):
             sample_interval=Timedelta(15, "min"),
         )
 
-    def forecast_pv_kW(
-        self,
-        history: Series,
-        at: Timestamp,
-        horizon: Timedelta,
-    ) -> Series:
+    def forecast_pv_kW(self, forecast_request: ForecastRequest) -> Series:
+        history = forecast_request.history
+        at = forecast_request.t_from
+        horizon = (
+            forecast_request.horizon_steps * forecast_request.step_minutes
+        )
         f_pv = self.openstef_adapter.forecast(history, at, horizon, q=0.5)
         print(f"{len(f_pv)=}")
         return f_pv

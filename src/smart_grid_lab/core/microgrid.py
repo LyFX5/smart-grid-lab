@@ -1,14 +1,17 @@
-from __future__ import annotations
-
 from typing import Any, Dict
 
-from pandas import Series, Timedelta, DataFrame
+from pandas import Series, DataFrame, concat
 
 from .time import Time
 
 from .components import Component
 
-from .forecasting import PVForecastModel, LoadForecastModel
+from .forecasting import (
+    PVForecastModel,
+    LoadForecastModel,
+    ForecastRequest,
+    ForecastingConfig,
+)
 
 
 class Microgrid:
@@ -35,10 +38,13 @@ class Microgrid:
 
     def set_forecasting_models(
         self,
+        forecasting_config: ForecastingConfig,
         perfect_forecasts: bool | None = None,
         pv_model: PVForecastModel | None = None,
         load_model: LoadForecastModel | None = None,
     ):
+        self.forecasting_config = forecasting_config
+
         assert perfect_forecasts or (
             isinstance(pv_model, PVForecastModel)
             and isinstance(load_model, LoadForecastModel)
@@ -47,9 +53,6 @@ class Microgrid:
 
         self.pv_model = pv_model
         self.load_model = load_model
-
-        self.history_size = Timedelta(7, "D")  # TODO configure not hardcode
-        self.forecast_size = Timedelta(1, "D")
 
     def set_tarif_model(self, tarif_model: DataFrame):
         self.tarif_model = tarif_model
@@ -67,41 +70,86 @@ class Microgrid:
                 """
                 state[key] = float(param)
         state["remaining_power"] = self.remaining_power
+        if self.tarif_model is not None:
+            state["import_price_ct_per_kwh"] = self.tarif_model[
+                "import_price_ct_per_kwh"
+            ][self.timestamp]
+            state["export_price_ct_per_kwh"] = self.tarif_model[
+                "export_price_ct_per_kwh"
+            ][self.timestamp]
         return state
 
-    def forecasts(self) -> Dict[str, Series]:
-        if self.perfect_forecasts:
-            pv_forecast = self.components["pv"].future(self.forecast_size)
-            load_forecast = self.components["load"].future(self.forecast_size)
-        else:
-            assert (
-                isinstance(self.pv_model, PVForecastModel)
-                and isinstance(self.load_model, LoadForecastModel)
-                and isinstance(self.tarif_model, DataFrame)
-            ), "Some forecasting models or tarif model are not set up in this microgrid."
-            pv_history = self.components["pv"].history(self.history_size)
-            load_history = self.components["load"].history(self.history_size)
+    def history(self) -> Dict[str, Series]:
+        print("{self.timestamp=}")
+        start = self.timestamp - self.forecasting_config.history_timedelta
+        length = self.forecasting_config.history_steps
+        pv_history = self.components["pv"].interval(start, length)
+        load_history = self.components["load"].interval(start, length)
+        print("{pv_history=}")
+        return {"pv": pv_history, "load": load_history}
 
-            pv_forecast = self.pv_model.forecast_pv_kW(
-                pv_history,
-                self.timestamp + self.step_timedelta,
-                self.forecast_size,
-            )
-            load_forecast = self.load_model.forecast_load_kW(
-                load_history,
-                self.timestamp + self.step_timedelta,
-                self.forecast_size,
-            )
-        grid_import_price = self.tarif_model["import_price_ct_per_kwh"][
-            self.timestamp : self.timestamp
-            + self.forecast_size
+    def forecasts(self) -> Dict[str, Series]:
+
+        start = self.timestamp + self.step_timedelta
+        end = (
+            self.timestamp
+            + self.forecasting_config.horizon_timedelta
             - self.step_timedelta
+        )
+
+        length = self.forecasting_config.horizon_steps
+
+        if self.perfect_forecasts:
+            pv_forecast = self.components["pv"].profile[start:end]
+            load_forecast = self.components["load"].profile[start:end]
+
+            if len(pv_forecast) != (
+                self.forecasting_config.horizon_steps - 1
+            ) or len(load_forecast) != (
+                self.forecasting_config.horizon_steps - 1
+            ):
+
+                print(f"{pv_forecast=}")
+                print(f"{load_forecast=}")
+                print(f"{start=}")
+                print(f"{end=}")
+
+                pv_forecast = concat(
+                    [pv_forecast, Series([-1], index=[end])]
+                ).sort_index()
+
+                load_forecast = concat(
+                    [load_forecast, Series([-1], index=[end])]
+                ).sort_index()
+
+        else:
+            history = self.history()
+
+            pv_forecast_request = ForecastRequest(
+                start,
+                length,
+                self.forecasting_config.step_minutes,
+                history["pv"],
+            )
+            load_forecast_request = ForecastRequest(
+                start,
+                length,
+                self.forecasting_config.step_minutes,
+                history["load"],
+            )
+
+            pv_forecast = self.pv_model.forecast_pv_kW(pv_forecast_request)
+            load_forecast = self.load_model.forecast_load_kW(
+                load_forecast_request
+            )
+
+        grid_import_price = self.tarif_model["import_price_ct_per_kwh"][
+            start:end
         ]
         grid_export_price = self.tarif_model["export_price_ct_per_kwh"][
-            self.timestamp : self.timestamp
-            + self.forecast_size
-            - self.step_timedelta
+            start:end
         ]
+
         return {
             "pv_forecast": pv_forecast,
             "load_forecast": load_forecast,

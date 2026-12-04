@@ -34,6 +34,7 @@ def load_pv_kW(time: Time) -> pd.Series:
     pv_df = pd.read_csv("data/pv_kW.csv")
     pv_df.index = pd.to_datetime(pv_df.utc_timestamp, utc=True)
     pv_df = pv_df.drop("utc_timestamp", axis="columns")
+    pv_df["pv"] = pv_df["pv"].astype("float32")
     return pv_df[time.start : time.end]["pv"]
 
 
@@ -41,4 +42,5 @@ def load_load_kW(time: Time) -> pd.Series:
     load_df = pd.read_csv("data/load_kW.csv")
     load_df.index = pd.to_datetime(load_df.utc_timestamp, utc=True)
     load_df = load_df.drop("utc_timestamp", axis="columns")
+    load_df["load"] = load_df["load"].astype("float32")
     return load_df[time.start : time.end]["load"]

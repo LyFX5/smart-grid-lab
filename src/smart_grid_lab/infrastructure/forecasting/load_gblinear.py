@@ -1,10 +1,9 @@
 from pandas import (
     Series,
-    Timestamp,
     Timedelta,
 )
 
-from smart_grid_lab.core.forecasting import LoadForecastModel
+from smart_grid_lab.core.forecasting import LoadForecastModel, ForecastRequest
 from .openstef_adapter import OpenSTEFAdapter
 
 
@@ -21,12 +20,12 @@ class OpenSTEFGBLinearLoadForecastAdapter(LoadForecastModel):
             sample_interval=Timedelta(15, "min"),
         )
 
-    def forecast_load_kW(
-        self,
-        history: Series,
-        at: Timestamp,
-        horizon: Timedelta,
-    ) -> Series:
+    def forecast_load_kW(self, forecast_request: ForecastRequest) -> Series:
+        history = forecast_request.history
+        at = forecast_request.t_from
+        horizon = (
+            forecast_request.horizon_steps * forecast_request.step_minutes
+        )
         f_load = self.openstef_adapter.forecast(history, at, horizon, q=0.5)
         print(f"{len(f_load)=}")
         return f_load

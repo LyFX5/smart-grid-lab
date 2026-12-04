@@ -19,11 +19,10 @@ from .forecasts_informed import ForecastsInformed
 
 class MPC(ForecastsInformed):
 
-    def __init__(self, battery_config):
-        self.horizon = pd.Timedelta(1, "D")
-        self.period = pd.Timedelta(15, "min")
-        self.battery_power = 0
+    def __init__(self, battery_config, forecasting_config):
+        self.forecasting_config = forecasting_config
         self.battery_config = battery_config
+        self.battery_power = 0
 
     def action(self) -> Dict[str, float]:
         return {
@@ -35,27 +34,69 @@ class MPC(ForecastsInformed):
         microgrid_state: Dict[str, float],
         forecasts: Dict[str, pd.Series],
     ):
+        # get current actual values
         timestamp = microgrid_state["timestamp"]
         pv_power = microgrid_state["pv_power"]
         load_power = microgrid_state["load_power"]
         soc_current = microgrid_state["battery_soc"]
 
+        import_price_at_timestamp = microgrid_state["import_price_ct_per_kwh"]
+        export_price_at_timestamp = microgrid_state["export_price_ct_per_kwh"]
+
+        # get future forecasts
         pv_forecast = forecasts["pv_forecast"]
         load_forecast = forecasts["load_forecast"]
 
-        pv_forecast = pd.concat(
+        grid_import_price_forecast = forecasts["grid_import_price"]
+        grid_export_price_forecast = forecasts["grid_export_price"]
+
+        # combine profiles
+        pv_profile = pd.concat(
             [pd.Series([pv_power], index=[timestamp]), pv_forecast]
         ).sort_index()
 
-        load_forecast = pd.concat(
+        load_profile = pd.concat(
             [pd.Series([load_power], index=[timestamp]), load_forecast]
         ).sort_index()
 
-        grid_import_price = forecasts["grid_import_price"]
-        grid_export_price = forecasts["grid_export_price"]
+        grid_import_price_profile = pd.concat(
+            [
+                pd.Series([import_price_at_timestamp], index=[timestamp]),
+                grid_import_price_forecast,
+            ]
+        ).sort_index()
 
-        H = int(self.horizon / self.period)
-        dt = self.period.total_seconds() / 3600
+        grid_export_price_profile = pd.concat(
+            [
+                pd.Series([export_price_at_timestamp], index=[timestamp]),
+                grid_export_price_forecast,
+            ]
+        ).sort_index()
+
+        H = self.forecasting_config.horizon_steps
+        dt = self.forecasting_config.step_timedelta.total_seconds() / 3600
+
+        assert (
+            H == 96
+            and len(pv_profile) == 96
+            and len(load_profile) == 96
+            and len(grid_import_price_profile) == 96
+            and len(grid_export_price_profile) == 96
+        ), (
+            f"{H=} "
+            + f"{len(pv_profile)=} "
+            + f"{len(load_profile)=} "
+            + f"{len(grid_import_price_profile)=} "
+            + f"{len(grid_export_price_profile)=} "
+            + f"{pv_profile.index[0]=} "
+            + f"{load_profile.index[0]=} "
+            + f"{grid_import_price_profile.index[0]=} "
+            + f"{grid_export_price_profile.index[0]=} "
+            + f"{pv_profile.index[-1]=} "
+            + f"{load_profile.index[-1]=} "
+            + f"{grid_import_price_profile.index[-1]=} "
+            + f"{grid_export_price_profile.index[-1]=} "
+        )
 
         self.battery_power = self.optimize(
             H,
@@ -68,10 +109,10 @@ class MPC(ForecastsInformed):
             self.battery_config.soc_max,
             self.battery_config.max_charge_kw,
             self.battery_config.max_discharge_kw,
-            pv_forecast.to_numpy(),
-            load_forecast.to_numpy(),
-            grid_import_price.to_numpy(),
-            grid_export_price.to_numpy(),
+            pv_profile.to_numpy(),
+            load_profile.to_numpy(),
+            grid_import_price_profile.to_numpy(),
+            grid_export_price_profile.to_numpy(),
         )
 
     def optimize(
@@ -86,11 +127,18 @@ class MPC(ForecastsInformed):
         soc_max: float,
         p_ch_max: float,
         p_dis_max: float,
-        pv_forecast: ndarray,
-        load_forecast: ndarray,
-        grid_import_price: ndarray,
-        grid_export_price: ndarray,
+        pv_profile: ndarray,
+        load_profile: ndarray,
+        grid_import_price_profile: ndarray,
+        grid_export_price_profile: ndarray,
     ):
+        """
+        print(f"{H=}")
+        print(f"{len(pv_forecast)=}")
+        print(f"{len(load_forecast)=}")
+        print(f"{len(grid_import_price_forecasts)=}")
+        print(f"{len(grid_export_price_forecasts)=}")
+        """
 
         p_ch = cp.Variable(H, nonneg=True)
         p_dis = cp.Variable(H, nonneg=True)
@@ -112,23 +160,17 @@ class MPC(ForecastsInformed):
             p_ch <= p_ch_max,
             p_dis >= 0,
             p_dis <= p_dis_max,
-            p_grid_import - p_grid_export + pv_forecast + p_dis - p_ch
-            == load_forecast,
+            p_grid_import - p_grid_export + pv_profile + p_dis - p_ch
+            == load_profile,
         ]
 
         import_cost = cp.sum(
-            cp.multiply(grid_import_price, p_grid_import * dt)
+            cp.multiply(grid_import_price_profile, p_grid_import * dt)
         )
         export_cost = cp.sum(
-            cp.multiply(grid_export_price, p_grid_export * dt)
+            cp.multiply(grid_export_price_profile, p_grid_export * dt)
         )
         cost = import_cost - export_cost
-        # TODO add battery power frequency cost (p_dis squared).
-        # but it is necessary to know normalizing constant,
-        # e.g. cost of battery degradation
-        # TODO assess peak cost. to address peak-shaving reliability
-        # TODO constrain battery final SOC ? to address battery autonomy
-        # how to address the amount of battery reserve required?
 
         problem = cp.Problem(cp.Minimize(cost), constraints)
 

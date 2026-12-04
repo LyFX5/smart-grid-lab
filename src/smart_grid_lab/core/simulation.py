@@ -3,18 +3,6 @@ from dataclasses import dataclass
 import pandas as pd
 from tqdm import tqdm
 
-"""
-try:
-    from tqdm import tqdm
-except (
-    ModuleNotFoundError
-):  # pragma: no cover - exercised only in minimal envs
-
-    def tqdm(iterable, disable=False):
-        return iterable
-"""
-
-
 from .microgrid import Microgrid
 from .controllers import Controller, ForecastsInformed
 
@@ -30,7 +18,7 @@ class Simulation:
     def __init__(self, microgrid: Microgrid, controller: Controller):
         self.steps = (
             microgrid.time.end - microgrid.time.start
-        ) // microgrid.time.step - 1 * 24 * 4  # TODO do not hardcode
+        ) // microgrid.time.step
         self.microgrid = microgrid
         self.controller = controller
 

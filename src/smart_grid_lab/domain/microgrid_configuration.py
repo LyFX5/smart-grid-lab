@@ -51,12 +51,6 @@ class BatteryConfig:
     soc_max: float = 1
 
 
-@dataclass
-class ForecastConfig:
-    history: int = 7 * 24
-    horizon: int = 24
-
-
 from enum import Enum
 
 

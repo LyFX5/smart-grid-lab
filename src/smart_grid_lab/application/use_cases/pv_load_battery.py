@@ -17,9 +17,13 @@ from smart_grid_lab.core import (
 
 from smart_grid_lab.core.tariff import generate_smooth_tariff_series
 
-from smart_grid_lab.core.forecasting import PVForecastModel, LoadForecastModel
+from smart_grid_lab.core.forecasting import (
+    PVForecastModel,
+    LoadForecastModel,
+    ForecastingConfig,
+)
 
-from smart_grid_lab.core.controllers import Controller
+from smart_grid_lab.core.controllers import Controller, Reactive
 
 
 from ..load_template import (
@@ -45,6 +49,7 @@ def run_simulation(
     on_grid: bool | None = None,
     tariff: DataFrame | None = None,
     use_forecasts: bool | None = None,
+    forecasting_config: ForecastingConfig | None = None,
     perfect_forecasts: bool | None = None,
     pv_model: PVForecastModel | None = None,
     load_model: LoadForecastModel | None = None,
@@ -54,17 +59,17 @@ def run_simulation(
 
     time_config = time_config if time_config is not None else TimeConfig()
     time = build_time(time_config)
-    index = time.index_range
+    # index = time.index_range
 
     pv_kw = (
         pv_kw
         if pv_kw is not None
         else synthetic_irradiance(time) * PV_AREA_M2 / 1000.0
     )
-    pv_kw = pv_kw.reindex(index).astype(float)
+    # pv_kw = pv_kw.reindex(index).astype(float)
 
     load_kw = load_kw if load_kw is not None else synthetic_load_kW(time)
-    load_kw = load_kw.reindex(index).astype(float)
+    # load_kw = load_kw.reindex(index).astype(float)
 
     battery_config = (
         battery_config if battery_config is not None else BatteryConfig()
@@ -72,8 +77,8 @@ def run_simulation(
     battery = build_battery(battery_config)
 
     components = {
-        "pv": PV(pv_kw),
-        "load": Load(load_kw),
+        "pv": PV(pv_kw, time.start),
+        "load": Load(load_kw, time.start),
         "battery": battery,
     }
 
@@ -93,14 +98,24 @@ def run_simulation(
     )
 
     if use_forecasts:
+
+        forecasting_config = (
+            forecasting_config
+            if forecasting_config is not None
+            else ForecastingConfig()
+        )
+
         if perfect_forecasts:
             microgrid.set_forecasting_models(
+                forecasting_config=forecasting_config,
                 perfect_forecasts=perfect_forecasts,
                 pv_model=None,
                 load_model=None,
             )
+
         else:
             microgrid.set_forecasting_models(
+                forecasting_config=forecasting_config,
                 perfect_forecasts=perfect_forecasts,
                 pv_model=pv_model,
                 load_model=load_model,
@@ -108,7 +123,7 @@ def run_simulation(
 
         microgrid.set_tarif_model(tariff)
 
-    controller = controller if controller is not None else Controller()
+    controller = controller if controller is not None else Reactive()
 
     simulation = Simulation(microgrid, controller)
 
@@ -138,7 +153,9 @@ def calculate_metrics(
     """
     # 1. Ensure indices are aligned and sorted
     # We use an inner join to ensure we only calculate where we have both power and price data
-    combined = trajectory.join(tariff, how="inner").sort_index()
+    combined = (
+        trajectory  # .join(tariff, how="inner").sort_index() # TODO manage
+    )
 
     if combined.empty:
         raise ValueError(

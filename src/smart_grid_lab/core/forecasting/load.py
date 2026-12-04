@@ -4,10 +4,10 @@ from abc import ABC, abstractmethod
 
 import pandas as pd
 
+from .forecast_request import ForecastRequest
+
 
 class LoadForecastModel(ABC):
 
     @abstractmethod
-    def forecast_load_kW(
-        self, history: pd.Series, at: pd.Timestamp, horizon: pd.Timedelta
-    ) -> pd.Series: ...
+    def forecast_load_kW(self, request: ForecastRequest) -> pd.Series: ...
