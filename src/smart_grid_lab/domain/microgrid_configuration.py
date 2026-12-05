@@ -57,7 +57,7 @@ from enum import Enum
 class ForecastingType(Enum):
     PERFECT = "perfect"
     GBL = "GBLinear"
-    PERCISTENT = "percistent"
+    PERSISTENT = "persistent"
 
 
 class ControlType(Enum):

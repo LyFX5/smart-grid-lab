@@ -1,6 +1,7 @@
 from pandas import (
     Series,
     Timedelta,
+    concat,
 )
 
 from smart_grid_lab.core.forecasting import PVForecastModel, ForecastRequest
@@ -21,11 +22,32 @@ class OpenSTEFGBLinearPVForecastAdapter(PVForecastModel):
         )
 
     def forecast_pv_kW(self, forecast_request: ForecastRequest) -> Series:
+
         history = forecast_request.history
-        at = forecast_request.t_from
-        horizon = (
-            forecast_request.horizon_steps * forecast_request.step_minutes
-        )
+        at = forecast_request.start
+        horizon = forecast_request.horizon_timedelta
+
         f_pv = self.openstef_adapter.forecast(history, at, horizon, q=0.5)
-        print(f"{len(f_pv)=}")
+
+        f_len_dif = forecast_request.horizon_steps - len(f_pv)
+
+        if f_len_dif != 0:  # TODO handle fallback and debug, not hardcode
+
+            print(f"{f_pv=}")
+            print()
+
+            for _ in range(f_len_dif):
+                f_pv = concat(
+                    [
+                        f_pv,
+                        Series(
+                            [-1],
+                            index=[
+                                f_pv.index[-1]
+                                + forecast_request.step_timedelta
+                            ],
+                        ),
+                    ]
+                ).sort_index()
+
         return f_pv

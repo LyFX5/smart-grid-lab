@@ -80,12 +80,14 @@ class Microgrid:
         return state
 
     def history(self) -> Dict[str, Series]:
-        print("{self.timestamp=}")
-        start = self.timestamp - self.forecasting_config.history_timedelta
-        length = self.forecasting_config.history_steps
-        pv_history = self.components["pv"].interval(start, length)
-        load_history = self.components["load"].interval(start, length)
-        print("{pv_history=}")
+        start = (
+            self.timestamp
+            - self.forecasting_config.history_timedelta
+            + self.step_timedelta
+        )
+        end = self.timestamp
+        pv_history = self.components["pv"].profile[start:end]
+        load_history = self.components["load"].profile[start:end]
         return {"pv": pv_history, "load": load_history}
 
     def forecasts(self) -> Dict[str, Series]:
@@ -96,8 +98,6 @@ class Microgrid:
             + self.forecasting_config.horizon_timedelta
             - self.step_timedelta
         )
-
-        length = self.forecasting_config.horizon_steps
 
         if self.perfect_forecasts:
             pv_forecast = self.components["pv"].profile[start:end]
@@ -127,13 +127,13 @@ class Microgrid:
 
             pv_forecast_request = ForecastRequest(
                 start,
-                length,
+                self.forecasting_config.horizon_steps - 1,
                 self.forecasting_config.step_minutes,
                 history["pv"],
             )
             load_forecast_request = ForecastRequest(
                 start,
-                length,
+                self.forecasting_config.horizon_steps - 1,
                 self.forecasting_config.step_minutes,
                 history["load"],
             )
