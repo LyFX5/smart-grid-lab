@@ -1,0 +1,9 @@
+artifact_location: file:///home/eduard/Desktop/projects/smart-grid-lab/mlflow/170949387265708964
+creation_time: 1796663382333
+effective_trace_archival_retention: null
+experiment_id: '170949387265708964'
+last_update_time: 1796663382333
+lifecycle_stage: active
+name: pv_gblinear
+trace_location: null
+workspace: default

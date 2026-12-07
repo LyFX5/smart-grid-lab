@@ -33,6 +33,9 @@ class OpenSTEFGBLinearLoadForecastAdapter(LoadForecastModel):
 
         if f_len_dif != 0:  # TODO handle fallback and debug, not hardcode
 
+            print("Forecast length mismatch.")
+            print(f"Requested length = {forecast_request.horizon_steps}")
+            print(f"Returned length = {len(f_load)}")
             print(f"{f_load=}")
             print()
 

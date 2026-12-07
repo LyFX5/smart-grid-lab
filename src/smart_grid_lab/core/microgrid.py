@@ -39,17 +39,17 @@ class Microgrid:
     def set_forecasting_models(
         self,
         forecasting_config: ForecastingConfig,
-        perfect_forecasts: bool | None = None,
+        perfect_foresight: bool | None = None,
         pv_model: PVForecastModel | None = None,
         load_model: LoadForecastModel | None = None,
     ):
         self.forecasting_config = forecasting_config
 
-        assert perfect_forecasts or (
+        assert perfect_foresight or (
             isinstance(pv_model, PVForecastModel)
             and isinstance(load_model, LoadForecastModel)
-        ), "Set forecasting models or use perfect forecasts."
-        self.perfect_forecasts = perfect_forecasts
+        ), "Set forecasting models or use perfect forecast."
+        self.perfect_foresight = perfect_foresight
 
         self.pv_model = pv_model
         self.load_model = load_model
@@ -70,7 +70,7 @@ class Microgrid:
                 """
                 state[key] = float(param)
         state["remaining_power"] = self.remaining_power
-        if self.tarif_model is not None:
+        if getattr(self, "tarif_model", None) is not None:
             state["import_price_ct_per_kwh"] = self.tarif_model[
                 "import_price_ct_per_kwh"
             ][self.timestamp]
@@ -90,7 +90,7 @@ class Microgrid:
         load_history = self.components["load"].profile[start:end]
         return {"pv": pv_history, "load": load_history}
 
-    def forecasts(self) -> Dict[str, Series]:
+    def forecast(self) -> Dict[str, Series]:
 
         start = self.timestamp + self.step_timedelta
         end = (
@@ -99,7 +99,7 @@ class Microgrid:
             - self.step_timedelta
         )
 
-        if self.perfect_forecasts:
+        if self.perfect_foresight:
             pv_forecast = self.components["pv"].profile[start:end]
             load_forecast = self.components["load"].profile[start:end]
 
@@ -143,6 +143,20 @@ class Microgrid:
                 load_forecast_request
             )
 
+        return {
+            "pv": pv_forecast,
+            "load": load_forecast,
+        }
+
+    def prices(self) -> Dict[str, Series]:
+
+        start = self.timestamp + self.step_timedelta
+        end = (
+            self.timestamp
+            + self.forecasting_config.horizon_timedelta
+            - self.step_timedelta
+        )
+
         grid_import_price = self.tarif_model["import_price_ct_per_kwh"][
             start:end
         ]
@@ -151,10 +165,8 @@ class Microgrid:
         ]
 
         return {
-            "pv_forecast": pv_forecast,
-            "load_forecast": load_forecast,
-            "grid_import_price": grid_import_price,
-            "grid_export_price": grid_export_price,
+            "import": grid_import_price,
+            "export": grid_export_price,
         }
 
     def _power_balance(self):

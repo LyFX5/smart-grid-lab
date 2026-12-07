@@ -1,11 +1,11 @@
 from .controller import Controller
 from .reactive import Reactive
-from .forecasts_informed import ForecastsInformed
-from .mpc import MPC
+from .forecast_informed import ForecastInformed
+from .forecast_mpc import ForecastMPC
 
 __all__ = [
     "Controller",
     "Reactive",
-    "ForecastsInformed",
-    "MPC",
+    "ForecastInformed",
+    "ForecastMPC",
 ]

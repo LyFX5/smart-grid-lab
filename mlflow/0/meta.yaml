@@ -1,8 +1,8 @@
 artifact_location: file:///home/eduard/Desktop/projects/smart-grid-lab/mlflow/0
-creation_time: 1795774423574
+creation_time: 1796663311006
 effective_trace_archival_retention: null
 experiment_id: '0'
-last_update_time: 1795774423574
+last_update_time: 1796663311006
 lifecycle_stage: active
 name: Default
 trace_location: null

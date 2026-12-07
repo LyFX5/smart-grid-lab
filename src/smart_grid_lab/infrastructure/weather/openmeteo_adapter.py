@@ -7,7 +7,20 @@ from openmeteo_requests import Client
 
 class OpenMeteoAdapter:
 
-    def __init__(self, latitude, longitude, cache_file=".cache"):
+    COLUMNS = [
+        "temperature_2m",
+        "relative_humidity_2m",
+        "cloud_cover",
+        "surface_pressure",
+        "wind_speed_10m",
+        "wind_direction_100m",
+        "shortwave_radiation",
+        "direct_radiation",
+        "diffuse_radiation",
+        "direct_normal_irradiance",
+    ]
+
+    def __init__(self, latitude, longitude, columns, cache_file=".cache"):
 
         self.cache_file = cache_file
         self.latitude = latitude
@@ -17,18 +30,7 @@ class OpenMeteoAdapter:
         retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
         self.openmeteo = Client(session=retry_session)
 
-        self.columns = [
-            "temperature_2m",
-            "relative_humidity_2m",
-            "cloud_cover",
-            "surface_pressure",
-            "wind_speed_10m",
-            "wind_direction_100m",
-            "shortwave_radiation",
-            "direct_radiation",
-            "diffuse_radiation",
-            "direct_normal_irradiance",
-        ]
+        self.columns = columns
 
         self.index_name = "datetime"
 

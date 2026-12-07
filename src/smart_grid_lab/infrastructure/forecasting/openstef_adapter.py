@@ -9,7 +9,6 @@ from pandas import (
     Timestamp,
     Timedelta,
     DatetimeIndex,
-    merge,
     date_range,
     concat,
 )
@@ -37,8 +36,8 @@ from openstef_models.presets import (
 
 from smart_grid_lab.domain.microgrid_configuration import MICROGRID_LOCATION
 
-from smart_grid_lab.infrastructure.weather.openmeteo_adapter import (
-    OpenMeteoAdapter,
+from smart_grid_lab.data_pipeline.features import (
+    weather_features as merge_weather_features,
 )
 
 
@@ -143,35 +142,15 @@ class OpenSTEFAdapter:
 
         return timeseries
 
-    def merge_weather_features(self, df: DataFrame) -> DataFrame:
-
-        open_meteo = OpenMeteoAdapter(
-            MICROGRID_LOCATION.latitude, MICROGRID_LOCATION.longitude
-        )
-        weather_df = open_meteo.historical(
-            start_date=df.index[0], end_date=df.index[-1]
-        )
-        weather_df = (
-            weather_df.resample(self.sample_interval)
-            .interpolate(method="time")
-            .ffill()
-            .bfill()
-        )
-        return merge(
-            df,
-            weather_df,
-            left_index=True,
-            right_index=True,
-            how="left",
-        )
-
     def to_dataset(self, df: DataFrame) -> TimeSeriesDataset:
         return TimeSeriesDataset(df, sample_interval=self.sample_interval)
 
     def train(self, train_df: DataFrame) -> None:
 
         train_df = self.validate(train_df)
-        train_df = self.merge_weather_features(train_df)
+        train_df = merge_weather_features(
+            train_df, self.sample_interval, MICROGRID_LOCATION
+        )
         train_dataset = self.to_dataset(train_df)
 
         wf = self._get_workflow()
@@ -189,7 +168,9 @@ class OpenSTEFAdapter:
     def test(self, test_df: DataFrame, at: Timestamp) -> ForecastDataset:
 
         test_df = self.validate(test_df)
-        test_df = self.merge_weather_features(test_df)
+        test_df = merge_weather_features(
+            test_df, self.sample_interval, MICROGRID_LOCATION
+        )
         test_dataset = self.to_dataset(test_df)
 
         return self.predict_quantiles(test_dataset, at)
@@ -227,8 +208,8 @@ class OpenSTEFAdapter:
         forecast = concat([history, forecast])
         forecast = forecast[~forecast.index.duplicated(keep="first")]
 
-        forecast = self.merge_weather_features(
-            forecast
+        forecast = merge_weather_features(
+            forecast, self.sample_interval, MICROGRID_LOCATION
         )  # TODO in real time use weather FORECAST API (not historical API)
 
         forecast = self.to_dataset(forecast)

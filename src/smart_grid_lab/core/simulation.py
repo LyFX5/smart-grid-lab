@@ -4,7 +4,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from .microgrid import Microgrid
-from .controllers import Controller, ForecastsInformed
+from .controllers import Controller, ForecastInformed
 
 
 @dataclass
@@ -24,9 +24,10 @@ class Simulation:
 
     def step(self) -> Tuple[Dict[str, Any], Dict[str, float]]:
         mcg_state = self.microgrid.state()
-        if isinstance(self.controller, ForecastsInformed):
-            forecasts = self.microgrid.forecasts()
-            self.controller.step(mcg_state, forecasts)
+        if isinstance(self.controller, ForecastInformed):
+            forecast = self.microgrid.forecast()
+            prices = self.microgrid.prices()
+            self.controller.step(mcg_state, forecast, prices)
         else:
             self.controller.step(mcg_state)
         action = self.controller.action()

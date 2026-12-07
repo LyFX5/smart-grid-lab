@@ -1,8 +1,43 @@
 import numpy as np
 import pandas as pd
+from pydantic_extra_types.coordinate import Coordinate
+
+from smart_grid_lab.infrastructure.weather.openmeteo_adapter import (
+    OpenMeteoAdapter,
+)
 
 
-def append_time_features(df: pd.DataFrame, target: str):
+def weather_features(
+    df: pd.DataFrame,
+    sample_interval: pd.Timedelta,
+    location: Coordinate,
+    columns: list = OpenMeteoAdapter.COLUMNS,
+) -> pd.DataFrame:
+
+    open_meteo = OpenMeteoAdapter(
+        location.latitude,
+        location.longitude,
+        columns,
+    )
+    weather_df = open_meteo.historical(
+        start_date=df.index[0], end_date=df.index[-1]
+    )
+    weather_df = (
+        weather_df.resample(sample_interval)
+        .interpolate(method="time")
+        .ffill()
+        .bfill()
+    )
+    return pd.merge(
+        df,
+        weather_df,
+        left_index=True,
+        right_index=True,
+        how="left",
+    )
+
+
+def temporal_features(df: pd.DataFrame, target: str):
     df = df.copy()
 
     df["hour"] = df.index.hour

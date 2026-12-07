@@ -1,0 +1,9 @@
+artifact_location: file:///home/eduard/Desktop/projects/smart-grid-lab/mlflow/802488177091903585
+creation_time: 1796663332732
+effective_trace_archival_retention: null
+experiment_id: '802488177091903585'
+last_update_time: 1796663332732
+lifecycle_stage: active
+name: load_gblinear
+trace_location: null
+workspace: default

@@ -50,7 +50,7 @@ def run_simulation(
     tariff: DataFrame | None = None,
     use_forecasts: bool | None = None,
     forecasting_config: ForecastingConfig | None = None,
-    perfect_forecasts: bool | None = None,
+    perfect_foresight: bool | None = None,
     pv_model: PVForecastModel | None = None,
     load_model: LoadForecastModel | None = None,
     controller: Controller | None = None,
@@ -105,10 +105,10 @@ def run_simulation(
             else ForecastingConfig()
         )
 
-        if perfect_forecasts:
+        if perfect_foresight:
             microgrid.set_forecasting_models(
                 forecasting_config=forecasting_config,
-                perfect_forecasts=perfect_forecasts,
+                perfect_foresight=perfect_foresight,
                 pv_model=None,
                 load_model=None,
             )
@@ -116,7 +116,7 @@ def run_simulation(
         else:
             microgrid.set_forecasting_models(
                 forecasting_config=forecasting_config,
-                perfect_forecasts=perfect_forecasts,
+                perfect_foresight=perfect_foresight,
                 pv_model=pv_model,
                 load_model=load_model,
             )
@@ -130,7 +130,7 @@ def run_simulation(
     trajectory = simulation.run(use_bar=use_bar)
 
     metrics = calculate_metrics(trajectory, tariff, battery.capacity_kwh)
-    metrics = format_metrics_table(metrics, control_type=str(controller))
+    metrics = format_metrics_table(metrics, experiment_name=str(controller))
 
     return Results(trajectory=trajectory, metrics=metrics)
 
@@ -153,9 +153,10 @@ def calculate_metrics(
     """
     # 1. Ensure indices are aligned and sorted
     # We use an inner join to ensure we only calculate where we have both power and price data
-    combined = (
-        trajectory  # .join(tariff, how="inner").sort_index() # TODO manage
-    )
+    if all([c in trajectory.columns for c in tariff.columns]):
+        combined = trajectory
+    else:
+        combined = trajectory.join(tariff, how="inner").sort_index()
 
     if combined.empty:
         raise ValueError(
@@ -248,10 +249,10 @@ def calculate_metrics(
     return metrics
 
 
-def format_metrics_table(metrics_dict: dict, control_type) -> DataFrame:
+def format_metrics_table(metrics_dict: dict, experiment_name) -> DataFrame:
     """Converts the metrics dictionary into a clean, readable pandas DataFrame."""
     df = DataFrame.from_dict(
-        metrics_dict, orient="index", columns=[control_type]
+        metrics_dict, orient="index", columns=[experiment_name]
     )
     df.index.name = "Metric"
     return df

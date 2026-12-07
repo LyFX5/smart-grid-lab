@@ -1,0 +1,14 @@
+artifact_uri: file:///home/eduard/Desktop/projects/smart-grid-lab/mlflow/802488177091903585/1c337934ec6c4181928e985de2f59c8e/artifacts
+end_time: 1796663334138
+entry_point_name: ''
+experiment_id: '802488177091903585'
+lifecycle_stage: active
+run_id: 1c337934ec6c4181928e985de2f59c8e
+run_name: upset-ox-744
+source_name: ''
+source_type: 4
+source_version: ''
+start_time: 1796663332746
+status: 3
+tags: []
+user_id: unknown

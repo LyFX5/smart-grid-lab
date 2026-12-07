@@ -105,3 +105,20 @@ def empty_figure(title="Microgrid Trajectory"):
     )
     fig.update_layout(title=title)
     return fig
+
+
+"""
+pyplot
+
+plt.figure(figsize=(10,3))
+
+# to inspect train dataset
+plt.plot(pv_train.index, 
+         pv_train["pv"], 
+         alpha=0.6, 
+         label="actual pv")
+
+plt.legend()
+plt.title("Train Dataset")
+plt.show()
+"""
