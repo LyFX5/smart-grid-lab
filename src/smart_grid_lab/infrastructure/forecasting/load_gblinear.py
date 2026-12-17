@@ -4,7 +4,11 @@ from pandas import (
     concat,
 )
 
-from smart_grid_lab.core.forecasting import LoadForecastModel, ForecastRequest
+from smart_grid_lab.core.forecasting import (
+    LoadForecastModel,
+    ForecastRequest,
+    ForecastResult,
+)
 from .openstef_adapter import OpenSTEFAdapter
 
 
@@ -53,4 +57,6 @@ class OpenSTEFGBLinearLoadForecastAdapter(LoadForecastModel):
                     ]
                 ).sort_index()
 
-        return f_load
+        result = ForecastResult(f_load, self.mdoel_id, "success")
+
+        return result

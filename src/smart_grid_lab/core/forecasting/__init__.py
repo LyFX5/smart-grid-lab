@@ -1,11 +1,16 @@
-from .load import LoadForecastModel
-from .pv import PVForecastModel
-from .forecast_request import ForecastRequest
 from .configuration import ForecastingConfig
+from .forecast import ForecastModel, ForecastRequest, ForecastResult
+from .baseline import LastValue, Seasonal
+from .pv import PVForecastModel
+from .load import LoadForecastModel
 
 __all__ = [
     "LoadForecastModel",
     "PVForecastModel",
-    "ForecastRequest",
     "ForecastingConfig",
+    "ForecastModel",
+    "ForecastRequest",
+    "ForecastResult",
+    "LastValue",
+    "Seasonal",
 ]

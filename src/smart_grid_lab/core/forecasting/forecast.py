@@ -1,3 +1,5 @@
+from abc import ABC, abstractmethod
+
 from dataclasses import dataclass
 from pandas import Timestamp, Series, Timedelta
 
@@ -16,3 +18,17 @@ class ForecastRequest:
     @property
     def horizon_timedelta(self):
         return self.horizon_steps * self.step_timedelta
+
+
+@dataclass
+class ForecastResult:
+    forecast: Series
+    model_name: str = "openstef_gblinear"
+    status: str = "success"  # or "fallback", "invalid"
+    fallback_reason = None
+
+
+class ForecastModel(ABC):
+
+    @abstractmethod
+    def forecast_kW(self, request: ForecastRequest) -> ForecastResult: ...
